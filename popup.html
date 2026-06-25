@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>LocalData Manager</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="container">
+    <header class="header">
+      <h1>LocalData Manager</h1>
+      <div class="tab-buttons">
+        <button class="tab-btn active" data-tab="localStorage">LocalStorage</button>
+        <button class="tab-btn" data-tab="sessionStorage">SessionStorage</button>
+        <button class="tab-btn" data-tab="cookies">Cookies</button>
+      </div>
+    </header>
+
+    <div class="current-site">
+      <span class="site-label">当前网站：</span>
+      <span id="currentSite" class="site-url">未获取</span>
+      <select id="tabSelector" class="tab-selector">
+        <option value="">切换标签页...</option>
+      </select>
+      <button id="refreshBtn" class="btn btn-sm">刷新</button>
+    </div>
+
+    <div class="toolbar">
+      <button id="addBtn" class="btn btn-primary">添加</button>
+      <button id="batchDeleteBtn" class="btn btn-danger">批量删除</button>
+      <button id="clearAllBtn" class="btn btn-danger">清空全部</button>
+      <button id="batchExportBtn" class="btn btn-secondary">批量导出</button>
+      <button id="exportBtn" class="btn btn-secondary">导出全部</button>
+      <button id="importBtn" class="btn btn-secondary">导入</button>
+      <input type="file" id="importFile" accept=".json" style="display:none">
+    </div>
+
+    <div class="search-box">
+      <input type="text" id="searchInput" placeholder="搜索键名...">
+    </div>
+
+    <div class="tab-content active" id="localStorage">
+      <table class="data-table">
+        <colgroup>
+          <col class="col-checkbox">
+          <col class="col-key">
+          <col class="col-value">
+          <col class="col-actions">
+        </colgroup>
+        <thead>
+          <tr>
+            <th><input type="checkbox" id="selectAllLocal"></th>
+            <th>键名</th>
+            <th>值</th>
+            <th>操作</th>
+          </tr>
+        </thead>
+        <tbody id="localStorageBody"></tbody>
+      </table>
+    </div>
+
+    <div class="tab-content" id="sessionStorage">
+      <table class="data-table">
+        <colgroup>
+          <col class="col-checkbox">
+          <col class="col-key">
+          <col class="col-value">
+          <col class="col-actions">
+        </colgroup>
+        <thead>
+          <tr>
+            <th><input type="checkbox" id="selectAllSession"></th>
+            <th>键名</th>
+            <th>值</th>
+            <th>操作</th>
+          </tr>
+        </thead>
+        <tbody id="sessionStorageBody"></tbody>
+      </table>
+    </div>
+
+    <div class="tab-content" id="cookies">
+      <table class="data-table">
+        <colgroup>
+          <col class="col-checkbox">
+          <col class="col-key">
+          <col class="col-value">
+          <col class="col-domain">
+          <col class="col-expires">
+          <col class="col-actions">
+        </colgroup>
+        <thead>
+          <tr>
+            <th><input type="checkbox" id="selectAllCookie"></th>
+            <th>名称</th>
+            <th>值</th>
+            <th>域名</th>
+            <th>过期时间</th>
+            <th>操作</th>
+          </tr>
+        </thead>
+        <tbody id="cookiesBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- 添加/编辑对话框 -->
+  <div id="editModal" class="modal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 id="modalTitle">添加数据</h2>
+        <button class="modal-close" data-target="editModal">&times;</button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="editType">
+        <input type="hidden" id="editOldKey">
+        
+        <div class="form-group" id="cookieFields" style="display:none;">
+          <label>域名：</label>
+          <input type="text" id="cookieDomain" placeholder="例如：example.com">
+          
+          <label>路径：</label>
+          <input type="text" id="cookiePath" value="/" placeholder="/">
+          
+          <label>过期时间：</label>
+          <input type="datetime-local" id="cookieExpires">
+          
+          <label>
+            <input type="checkbox" id="cookieSecure"> Secure
+          </label>
+          <label>
+            <input type="checkbox" id="cookieHttpOnly"> HttpOnly
+          </label>
+        </div>
+        
+        <div class="form-group">
+          <label>键名：</label>
+          <input type="text" id="editKey" placeholder="输入键名">
+        </div>
+        <div class="form-group">
+          <label>值：</label>
+          <textarea id="editValue" rows="4" placeholder="输入值"></textarea>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button id="saveBtn" class="btn btn-primary">保存</button>
+        <button id="cancelBtn" class="btn">关闭</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 查看详情对话框 -->
+  <div id="viewModal" class="modal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2>查看详情</h2>
+        <button class="modal-close" data-target="viewModal">&times;</button>
+      </div>
+      <div class="modal-body">
+        <pre id="viewContent"></pre>
+      </div>
+      <div class="modal-footer">
+        <button id="copyBtn" class="btn btn-secondary">复制</button>
+        <button class="btn" data-target="viewModal">关闭</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast 提示 -->
+  <div id="toast" class="toast"></div>
+
+  <!-- 自定义确认弹窗 -->
+  <div id="confirmModal" class="modal">
+    <div class="modal-content" style="max-width: 320px;">
+      <div class="modal-header">
+        <h2 id="confirmTitle">确认</h2>
+      </div>
+      <div class="modal-body">
+        <p id="confirmMessage">确定要执行此操作吗？</p>
+      </div>
+      <div class="modal-footer">
+        <button id="confirmCancel" class="btn">取消</button>
+        <button id="confirmOk" class="btn btn-danger">确定</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>
